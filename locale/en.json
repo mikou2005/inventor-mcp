@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Inventor MCP bridge",
-    "description": "Connects Autodesk Inventor through inventor-mcp-server so the agent can model parts, sheet metal and assemblies.",
+    "description": "Connects Autodesk Inventor 2019-2027 (verified on 2024 and 2025) to DSH agents through inventor-mcp-server: 66 tools for parametric parts, sketch constraints, sheet metal, assemblies, drawings and STEP/DXF export. Finds Python, sets up its own venv and mounts automatically.",
     "detail": "docs/DETAIL.md"
   }
 }

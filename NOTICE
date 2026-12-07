@@ -1,0 +1,33 @@
+dsh-inventor-mcp
+================
+
+Copyright (c) 2026 StarvastPact
+MIT License — see LICENSE.
+
+Fork notice
+-----------
+
+This package is a maintained fork of
+https://github.com/StarvastPact/inventor-mcp, published at
+https://github.com/mikou2005/inventor-mcp. Version 1.3.0 changes the
+startup path to a zero-config bundle (private venv, no install script)
+and fixes the zh-CN sheet-metal MiterGap argument. The upstream
+copyright and MIT license above are retained.
+
+Third-party components
+----------------------
+
+runtime/ext/inventor_mcp_server
+    The inventor-mcp-server MCP server (Python), vendored unmodified except for
+    the zh-CN sheet-metal MiterGap fix in api_sheet_metal.py.
+    https://github.com/cenitu/inventor-mcp-server
+    Copyright (c) inventor-mcp-server contributors
+    MIT License — see runtime/ext/LICENSE.
+
+Runtime dependencies, installed into a private venv at first start (not bundled):
+    mcp (Model Context Protocol Python SDK), MIT
+    pywin32, PSF-2.0
+
+The plugin talks to Autodesk Inventor through its COM automation API using the
+user's own installation; no Autodesk code or data is redistributed here.
+Autodesk and Inventor are trademarks of Autodesk, Inc.

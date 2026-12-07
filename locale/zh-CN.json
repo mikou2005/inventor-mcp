@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Inventor 建模桥接",
-    "description": "通过 inventor-mcp-server 连接 Autodesk Inventor，让智能体直接建零件、钣金与装配。",
+    "description": "把 Autodesk Inventor 2019–2027（已在 2024、2025 实测）接入 DSH：66 个 MCP 工具覆盖参数化零件、草图约束、钣金、装配、工程图与 STEP/DXF 导出。自动寻找 Python、自建 venv、装好即用。",
     "detail": "docs/DETAIL.md"
   }
 }

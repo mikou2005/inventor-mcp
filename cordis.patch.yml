@@ -1,27 +1,22 @@
-# inventor-mcp —— 把 Autodesk Inventor 接进 DSH 的 MCP 连接配置（stdio 传输）
+# dsh-inventor-mcp — bundle patch for DSH's loader / plugin manager.
 #
-# 启动器 run_inventor_mcp.py 自行推导仓库内路径，离线可用：
-#   runtime/pylibs/          Python 依赖（mcp / pywin32 等）
-#   runtime/ext/<server>/    inventor_mcp_server 源码
-#   runtime/logs/server.log  启动与异常日志
+# This row only loads the package's Cordis plugin (index.js). The plugin finds a
+# Python 3.12+ interpreter, provisions a private venv under
+# %LOCALAPPDATA%\dsh-inventor-mcp on first start (mcp[cli] + pywin32), and then
+# mounts DSH's own @deepseek-ai/dsh-mcp-client on
+# `python -u -m inventor_mcp_server.server` with the server source vendored in
+# runtime/ext. Nothing is hard-coded to one machine, so there is no install step
+# and no absolute path to rewrite.
 #
-# 如果系统 Python 里已经 `pip install inventor-mcp-server pywin32`，
-# 可以把 args 换成 ['-m', 'inventor_mcp_server.server']。
-#
-# <REPO_DIR> 是占位符。克隆到任意目录后运行 install.ps1 ——
-# 它会把 command 和启动器路径重写成这台机器上的绝对路径。
+# `config` is passed straight to the plugin (all fields optional):
+#   pythonPath          absolute python.exe to prefer over auto-detection
+#   dataRoot            where the venv lives (default %LOCALAPPDATA%\dsh-inventor-mcp)
+#   venvPath            reuse an existing venv's python.exe (advanced)
+#   pipIndex            pip index-url, e.g. a corporate mirror
+#   toolCallTimeoutMs   per-call timeout, default 180000
+#   autoProvision       false = do not touch Python; only the status tool loads
+#   preload             modules to pre-import in the server, ";"-separated
 - insert:
     - id: inventor-mcp
-      name: '@deepseek-ai/dsh-mcp-client'
-      config:
-        serverName: inventor
-        transport: stdio
-        command: 'python'
-        args:
-          - '-u'
-          - '<REPO_DIR>/run_inventor_mcp.py'
-        env:
-          PYTHONIOENCODING: 'utf-8'
-          PYTHONUNBUFFERED: '1'
-          INVENTOR_MCP_PRELOAD: ''
-        failOnStartupError: true
+      name: dsh-inventor-mcp
+      config: {}

@@ -79,9 +79,17 @@ def _add_pylibs():
 
 
 def _find_server_script():
-    """在 runtime/ext 下找 inventor_mcp_server/server.py，版本目录名不写死。"""
+    """在 runtime/ext 下找 inventor_mcp_server/server.py，版本目录名不写死。
+
+    兼容两种布局：
+        runtime/ext/inventor_mcp_server/server.py         <- 1.3.0 起的随包布局
+        runtime/ext/<version>/inventor_mcp_server/server.py
+    """
     if not os.path.isdir(EXT_ROOT):
         return None
+    direct = os.path.join(EXT_ROOT, "inventor_mcp_server", "server.py")
+    if os.path.isfile(direct):
+        return direct
     for name in sorted(os.listdir(EXT_ROOT), reverse=True):
         p = os.path.join(EXT_ROOT, name, "inventor_mcp_server", "server.py")
         if os.path.isfile(p):

@@ -1,0 +1,48 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  smoke:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Runtime requirements
+        run: python -m pip install --upgrade "mcp[cli]>=1.0.0" "pywin32>=306"
+      - name: Package smoke test (no Inventor needed)
+        run: python tests/smoke.py
+        env:
+          PYTHONIOENCODING: utf-8
+
+  bundle-patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Plugin entry point parses and exports the bundle contract
+        run: |
+          node --input-type=module -e "
+            const mod = await import('./index.js');
+            const assert = (cond, msg) => { if (!cond) { console.error(msg); process.exit(1) } };
+            assert(mod.apply && typeof mod.apply === 'function', 'index.js must export apply()');
+            assert(Array.isArray(mod.inject), 'index.js must export inject');
+            assert(mod._internal && mod._internal.EXT_DIR, 'index.js must expose _internal.EXT_DIR');
+            console.log('index.js contract OK');
+          "
+      - name: cordis.patch.yml has the plugin row and no machine paths
+        run: |
+          grep -q "id: inventor-mcp" cordis.patch.yml
+          grep -q "name: dsh-inventor-mcp" cordis.patch.yml
+          ! grep -q -E "[A-Z]:.?(Users|SHU Files|GU temp)" cordis.patch.yml
+          echo "cordis.patch.yml OK"

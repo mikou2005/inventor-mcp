@@ -1,106 +1,104 @@
-# inventor-mcp for DSH
+# dsh-inventor-mcp
 
-把 **Autodesk Inventor** 接进 DeepSeek Harness（DSH）的 MCP bundle。装上之后，DSH 里的 agent 可以直接打开 Inventor、画草图、拉伸/旋转/开孔、装配、出工程图 PDF、导 STEP，并且**能自己截图看结果**。
+Connect **Autodesk Inventor** to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) agents.
+66 MCP tools for parametric parts, sketch constraints, sheet metal, assemblies, drawings and neutral-format
+export — plus `capture_view`, so the model can look at what it just built.
 
-> An MCP bundle that connects Autodesk Inventor to DSH agents — 66 tools, stdio transport, works on a running Inventor instance.
+> Maintained fork of [StarvastPact/inventor-mcp](https://github.com/StarvastPact/inventor-mcp),
+> updated to 1.3.0 (zero-config install: no `install.ps1`, private venv built on first start).
 
-![参数化 V 带轮 — 等轴测](docs/screenshot-iso.png)
-![参数化 V 带轮 — 前视](docs/screenshot-front.png)
+![Parametric V-belt pulley — isometric](docs/screenshot-iso.png)
+![Parametric V-belt pulley — front](docs/screenshot-front.png)
 
-> 上图是一个 agent 用本 bundle 建的参数化 V 带轮：16 个用户参数、3 个全约束草图（状态码 51713），
-> 改 `groove_angle` 或 `rim_od` 后体积在 110716.6 / 111850.9 / 163565.0 mm³ 之间精确复现。
+> Built by an agent through this bundle: 16 user parameters, 3 fully constrained sketches, and a volume that
+> reproduces exactly at 110716.6 / 111850.9 / 163565.0 mm³ when `groove_angle` or `rim_od` changes.
 
----
+## Zero-config start
 
-## 它做什么
+1. Install the plugin (DSH market / `plugin_manager install_bundle` / npm tarball).
+2. Restart DSH. On first start the plugin finds a Python 3.12+, keeps a private venv under
+   `%LOCALAPPDATA%\dsh-inventor-mcp`, and installs `mcp[cli]` + `pywin32` (about a minute, one time).
+3. Open Inventor (an already running instance is reused; `connect` can also start one).
+4. Call `connect()`, then model.
 
-| 能力 | 说明 |
+If the `mcp__inventor__*` tools do not appear, call **`inventor_mcp_status`** — it says which Python was
+found, whether the venv is ready and what failed. `{"retry": true}` runs provisioning again.
+
+No `install.ps1`, no absolute path in the YAML: the bundle patch only loads the plugin, and the plugin
+does the rest at runtime.
+
+## What it can do
+
+| Area | Examples |
 |---|---|
-| 参数化建模 | 建用户参数（`rim_od = 110 mm`），草图尺寸全用表达式驱动 |
-| 零件/钣金/装配 | 回转体、拉伸切除、圆角倒角、钣金展开、约束装配 |
-| 自己验收 | `capture_view` 把模型渲染成图片回给模型；`inspect_model` 报体积/包围盒/面数 |
-| 出图交付 | `create_drawing` 直接出 PDF 工程图；`export_step` / `export_flat_pattern` 出 DXF |
-| 标准件 | 浏览 Content Center、按规格生成螺栓/型钢 |
+| Parametric parts | user parameters, driven sketch dimensions, fully constrained sketches |
+| Sketching | lines/arcs/circles/slots/polygons, closed profiles with rounded corners, projected edges |
+| Features | extrude, revolve, fillet, chamfer, shell, loft, sweep, holes (drilled / tapped / counterbored) |
+| Patterns & mirror | circular and rectangular patterns, body or feature mirror |
+| Sheet metal | rules (e.g. T15-V10), first face, flanges with auto-miter, cuts, corner rounds, flat pattern DXF |
+| Assemblies | place components, origin/face/edge constraints, interference, fastener alignment, rotation sweep |
+| Drawings | base + projected + section + detail views, dimensions, parts list, balloons, bend notes → PDF |
+| Data out | STEP / IGES / SAT / STL, BOM CSV, iProperties |
+| Escape hatch | `execute_python` against the live COM session, with `inventor://notes/api` as a reference resource |
 
-工具清单见 [docs/DETAIL.md](docs/DETAIL.md) 和 [docs/TOOLS.md](docs/TOOLS.md)。
+Full tool list: [docs/TOOLS.md](docs/TOOLS.md). How the plugin starts: [docs/DETAIL.md](docs/DETAIL.md).
 
-## 前置条件
+## Requirements
 
-- Windows（Inventor 只有 Windows 版）
-- Autodesk Inventor 2019 或更高（开发与实测于 **Inventor 2025**，中文版、GB 标准、毫米单位）
-- Python **3.12+**（`inventor-mcp-server` 要求）
-- DSH（本 bundle 通过 `@deepseek-ai/dsh-mcp-client` 接入）
-- Inventor 至少要启动过一次（首次启动完成许可证激活）
+- Windows (Inventor is Windows-only) and an installed, activated Autodesk Inventor **2019–2027**.
+  Verified on **2024** (28.0, zh-CN GB mm) and 2025; 2026/2027 is what the upstream server was tested on.
+- Any Python **3.12+** — DSH's own bundled runtime is used when present, so nothing extra to install.
+- DSH 0.2 or newer.
 
-## 安装
+## Configuration (all optional)
 
-```powershell
-# 1. 装依赖
-pip install --upgrade inventor-mcp-server pywin32
+In the plugin config (the `config` block of this row, or DSH's plugin settings):
 
-# 2. 在本仓库目录下运行安装脚本（必须：它把 python 写成绝对路径，并把启动器路径写进 args）
-.\install.ps1
+| key | default | meaning |
+|---|---|---|
+| `pythonPath` | auto | a specific `python.exe` (3.12+) |
+| `dataRoot` | `%LOCALAPPDATA%\dsh-inventor-mcp` | venv + marker location |
+| `venvPath` | empty | reuse an existing venv's `python.exe` |
+| `pipIndex` | empty | pip mirror (`--index-url`) |
+| `toolCallTimeoutMs` | `180000` | per MCP call timeout |
+| `autoProvision` | `true` | `false` = never touch Python, only the status tool loads |
+| `preload` | empty | modules to pre-import in the server, `;`-separated |
 
-# 3. 注册到 DSH（在 DSH 会话里让 agent 执行，或手动运行）
-#    plugin_manager install_bundle <本仓库绝对路径>
-```
-
-装好后在 DSH 会话里：
-
-```
-connect()            # 连上正在运行的 Inventor（没有就启动一个）
-```
-
-`list_instances` 可以看当前连了几个 Inventor、各自开着什么文档。
-
-## 快速开始
-
-```python
-connect()
-create_document(kind="part", name="法兰", material="Steel, Mild")
-create_sketch("XY")
-draw_closed_profile([[0,0],[60,0],[60,10],[40,10],[40,40],[0,40]])
-revolve(axis="Y", angle=360, operation="join")
-inspect_model()                 # 体积、包围盒、特征树
-capture_view(views="iso")       # 渲染成图片，模型自己看
-save_document(path="D:/parts/flange.ipt")
-```
-
-## 与上游的关系
-
-本仓库**不包含**建模引擎的源码，它是一个 DSH 侧的接入层：
-
-- 建模工具本体：[`inventor-mcp-server`](https://pypi.org/project/inventor-mcp-server/)（MIT，作者 inventor-mcp contributors，上游 [cenitu/inventor-mcp-server](https://github.com/cenitu/inventor-mcp-server)）
-- 本仓库负责：`cordis.patch.yml`（DSH 侧 MCP client 配置）、`package.json`（bundle 声明）、`run_inventor_mcp.py`（启动器：自动选择 pip 包或离线运行时）、`install.ps1`、文档
-
-## 启动器如何选择后端
-
-`install.ps1` 会把 `cordis.patch.yml` 的 args 指向 `run_inventor_mcp.py`。这个启动器启动时按顺序尝试：
-
-1. **pip 包**：`import inventor_mcp_server` 成功 → 直接运行（推荐路径）
-2. **离线运行时**：失败则扫 `runtime/ext/*/inventor_mcp_server/server.py` → 用 `runpy` 运行
-3. 两者都没有 → 打印清晰错误并退出
-
-所以 `pip install inventor-mcp-server` 是唯一必须的依赖步骤；`runtime/` 只是给没有外网或 pip 受限的机器准备的备选（本仓库不提交，见 `.gitignore`）。
-
-## 验证
+## Verify / debug
 
 ```powershell
-python tests\smoke.py
+python tests\smoke.py        # no Inventor needed: Python, imports, MCP handshake (66 tools), package layout
+node scripts\doctor.mjs      # Python discovery + venv paths, outside DSH
 ```
 
-不需要 Inventor 在跑。会检查 Python 版本、模块能否导入、MCP stdio 握手是否返回 66 个工具、
-配置文件结构、以及仓库里是否残留个人绝对路径。CI 在 Python 3.12/3.13/3.14 上跑同一套。
+Notes that cost an afternoon if you miss them:
 
-## 已知限制
+- The MCP server process must share the **same Windows session** as Inventor. From an isolated shell,
+  `Dispatch("Inventor.Application")` fails with `0x80080005` / `0x800401E3` — run DSH on the desktop.
+- An unlicensed Inventor shows *FlexNet License Finder*; COM reports `CO_E_SERVER_EXEC_FAILURE` until
+  Inventor has been activated once.
+- On Chinese Windows do **not** run the upstream smoke test with `python -X utf8`: `tasklist` output is
+  decoded as UTF-8 and the probe dies. Use `PYTHONIOENCODING=utf-8` instead.
+- Inventor localizes parameter names (`GapSize` reads back as “厚度”); the vendored server already
+  handles the sheet-metal rule, and `execute_python` code should use localized names too.
 
-- **会话隔离**：MCP server 必须由 DSH 主进程启动，才能跨进程 COM 连上桌面会话里的 Inventor。如果你在沙盒化的 shell 里直接 `Dispatch("Inventor.Application")`，会得到 `0x80080005`。
-- **首次连接**：若 Inventor 是手工打开的，可能要先 `connect()` 一次；多个实例用 `list_instances` + `instance=` 区分。
-- 只支持 Windows + 已授权的 Inventor。
-- 单位：MCP 层全部是 **mm**；底层 COM 是 cm，转换在包内完成。
+## 中文速览
 
-## License
+把 **Autodesk Inventor** 接进 DSH 的 MCP 插件：66 个工具做参数化零件、钣金、装配、工程图和 STEP/DXF 导出，
+模型还能自己截图看结果。**装好即用**——插件自己找 Python（优先用 DSH 自带的）、建 venv、装
+`mcp[cli]` + `pywin32`，不再需要改配置里的绝对路径。已在 Inventor 2024 与 2025 实测。
+工具没出现时调 `inventor_mcp_status`，`{"retry": true}` 重跑环境准备。
 
-MIT，见 [LICENSE](LICENSE)。
+## Upstream and license
 
-上游 `inventor-mcp-server` 同为 MIT，版权归其作者；本项目仅提供 DSH 集成层。
+This repository is the DSH integration layer, not the modelling engine:
+
+- Engine: [`inventor-mcp-server`](https://pypi.org/project/inventor-mcp-server/) by
+  [cenitu/inventor-mcp-server](https://github.com/cenitu/inventor-mcp-server) (MIT). Its source is vendored
+  under `runtime/ext/inventor_mcp_server` (with the zh-CN sheet-metal `GapSize` fix), so the plugin needs no
+  extra install step and works offline after provisioning.
+- This repo owns: `index.js` (Python discovery, venv provisioning, mounting DSH's MCP client),
+  `cordis.patch.yml`, `package.json`, `run_inventor_mcp.py` (launcher for other MCP clients), `install.ps1`-
+  free setup, docs and tests.
+
+MIT — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
