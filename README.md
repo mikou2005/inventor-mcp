@@ -15,7 +15,8 @@ export — plus `capture_view`, so the model can look at what it just built.
 
 ## Zero-config start
 
-1. Install the plugin (DSH market / `plugin_manager install_bundle` / npm tarball).
+1. Install the plugin: the DSH market listing, `plugin_manager install_bundle`,
+   `dsh plugin --profile <profile> add dsh-inventor-mcp` (npm), or the tarball attached to the GitHub Release.
 2. Restart DSH. On first start the plugin finds a Python 3.12+, keeps a private venv under
    `%LOCALAPPDATA%\dsh-inventor-mcp`, and installs `mcp[cli]` + `pywin32` (about a minute, one time).
 3. Open Inventor (an already running instance is reused; `connect` can also start one).
